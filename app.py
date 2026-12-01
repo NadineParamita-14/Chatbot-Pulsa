@@ -3729,6 +3729,40 @@ def start_agent_waha_session(agent_id: str):
     )
 
 
+# Waktu (epoch detik) restart sesi terakhir yang dipicu endpoint QR —
+# pelindung restart-storm: polling UI menyapu endpoint QR tiap 2-3 detik,
+# tanpa throttle sesi yang memang gagal boot akan di-restart tiap tick.
+_waha_qr_revive_at: dict = {}
+_WAHA_QR_REVIVE_COOLDOWN = 30  # detik
+
+
+def _revive_waha_session_for_qr(session_name: str, waha_status: str) -> None:
+    """Bangkitkan sesi WAHA yang mati (FAILED/STOPPED) agar QR terbit lagi.
+
+    Sesi yang terlalu lama duduk menunggu scan dibunuh engine-nya — tanpa
+    langkah ini tombol "Scan QR" di panel hanya menghasilkan error dan
+    admin harus hapus + buat sesi baru. Restart membuat engine boot ulang:
+    login masih valid -> langsung WORKING (tanpa QR), login sudah dicabut
+    WhatsApp -> SCAN_QR_CODE dengan QR segar. Best-effort & di-throttle
+    1x/WAHA_QR_REVIVE_COOLDOWN detik per sesi.
+    """
+    now = time.time()
+    last = _waha_qr_revive_at.get(session_name, 0.0)
+    if now - last < _WAHA_QR_REVIVE_COOLDOWN:
+        return
+    _waha_qr_revive_at[session_name] = now
+    try:
+        requests.post(
+            f"{WAHA_BASE_URL}/api/sessions/{session_name}/restart",
+            headers=_waha_headers(),
+            timeout=30,
+        )
+        print(f"[WAHA] Sesi '{session_name}' mati ({waha_status}) — "
+              f"di-restart otomatis dari endpoint QR.")
+    except requests.RequestException as e:
+        print(f"[WAHA] Gagal membangkitkan sesi '{session_name}': {e}")
+
+
 @app.route("/api/waha/session/<session_name>/qr", methods=["GET"])
 @admin_required  # superadmin bebas; admin hanya QR sesi milik agent-nya
 @api_endpoint
@@ -3753,19 +3787,34 @@ def get_waha_session_qr(session_name: str):
     if allowed is not None and session_name not in allowed:
         return err("Sesi ini bukan milik agent yang ditugaskan kepada Anda.", 403)
 
-    # Pra-cek status via /api/sessions (cepat, in-memory di WAHA): endpoint QR
-    # WAHA itu sinkron — saat sesi masih STARTING (engine sibuk boot) ia bisa
-    # menggantung >10s sampai timeout, jadi QR hanya diminta saat sesi
-    # benar-benar menampilkan QR (SCAN_QR_CODE). Sesi yang belum ada di daftar
-    # (baru dibuat) tetap dilanjutkan ke permintaan QR di bawah.
+    # Pra-cek status via /api/sessions?all=true (cepat, in-memory di WAHA):
+    # endpoint QR WAHA itu sinkron — saat sesi masih STARTING (engine sibuk
+    # boot) ia bisa menggantung >10s sampai timeout, jadi QR hanya diminta
+    # saat sesi benar-benar menampilkan QR (SCAN_QR_CODE). `all=true` agar
+    # sesi STOPPED (tak ada di daftar live) tetap terlihat dan bisa
+    # dibangkitkan. Sesi yang belum ada di daftar (baru dibuat) tetap
+    # dilanjutkan ke permintaan QR di bawah.
     try:
         lst = requests.get(
-            f"{WAHA_BASE_URL}/api/sessions", headers=_waha_headers(), timeout=10
+            f"{WAHA_BASE_URL}/api/sessions",
+            headers=_waha_headers(),
+            params={"all": "true"},
+            timeout=10,
         )
         live = next(
             (s for s in (lst.json() or []) if s.get("name") == session_name), None
         )
         waha_status = (live or {}).get("status")
+        if waha_status == "WORKING":
+            return err("Sesi sudah terhubung — QR tidak diperlukan.", 404)
+        if waha_status in ("FAILED", "STOPPED"):
+            # Sesi dibunuh engine karena terlalu lama menunggu scan —
+            # bangkitkan otomatis; polling UI akan mendapat QR segar.
+            _revive_waha_session_for_qr(session_name, waha_status)
+            return err(
+                f"Sesi terdeteksi {waha_status} — sedang dimulai ulang, "
+                f"QR baru akan terbit beberapa detik lagi.", 404
+            )
         if waha_status and waha_status != "SCAN_QR_CODE":
             return err(f"Sesi belum menampilkan QR (status: {waha_status}).", 404)
     except (requests.RequestException, ValueError):

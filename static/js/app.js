@@ -1793,11 +1793,12 @@ async function fetchWahaSessions(silent = false) {
   // Kartu PLACEHOLDER (agent belum punya sesi sama sekali — dikirim backend
   // dgn flag placeholder:true) juga selalu memunculkan tombol; klik-nya
   // me-bootstrap sesi WAHA baru utk agent dulu (startPlaceholderSession).
-  const SCAN_STATUSES = ["SCAN_QR", "SCAN_QR_CODE", "STARTING"];
   const isWorking = (s) => (s.status || "").toUpperCase() === "WORKING";
   const isPlaceholder = (s) => !!s.placeholder;
-  const canScan = (s) =>
-    isPlaceholder(s) || SCAN_STATUSES.includes((s.status || "").toUpperCase());
+  // Tombol Scan QR tetap tampil untuk sesi mati (FAILED/STOPPED): klik-nya
+  // memicu modal QR yang membangkitkan sesi otomatis di sisi backend
+  // (endpoint QR me-restart sesi FAILED/STOPPED) — QR baru terbit lagi.
+  const canScan = (s) => !isWorking(s);
   const statusBadgeFor = (s) =>
     isPlaceholder(s)
       ? `<span class="px-2.5 py-0.5 inline-flex text-xs font-medium rounded-full bg-slate-200 text-slate-700">TIDAK TERHUBUNG</span>`
@@ -1918,8 +1919,12 @@ async function pollWahaPageQrTick() {
   if (!session) return;
 
   if (Date.now() > deadline) {
-    stopWahaPageQrPolling();
-    showToast("QR tidak tersedia / sesi terlalu lama menunggu. Coba Scan QR lagi.", "error");
+    // QR tidak "hangus": reset batas waktu & lanjut polling. Backend
+    // (/waha/session/<name>/qr) membangkitkan sesi FAILED/STOPPED secara
+    // otomatis, jadi QR segar akan terbit lagi selama modal terbuka.
+    wahaPageQrState.deadline = Date.now() + 5 * 60 * 1000;
+    document.getElementById("waha-qr-status").textContent =
+      "QR kedaluwarsa — mengambil QR baru…";
     return;
   }
 
@@ -2145,11 +2150,13 @@ async function pollWahaQrTick() {
   const { agentId, qrSession, qrDeadline } = wahaDeviceState;
   if (!qrSession) return;
 
-  // Batas waktu tercapai: berhenti & minta admin generate ulang
+  // Batas waktu tercapai: QR tidak "hangus" — reset deadline & lanjut
+  // polling; backend membangkitkan sesi FAILED/STOPPED otomatis sehingga
+  // QR segar terbit lagi selama modal terbuka.
   if (Date.now() > qrDeadline) {
-    stopWahaQrPolling();
+    wahaDeviceState.qrDeadline = Date.now() + 5 * 60 * 1000;
     document.getElementById("waha-qr-status").textContent =
-      "QR tidak tersedia / sesi terlalu lama menunggu. Silakan Generate QR WA lagi.";
+      "QR kedaluwarsa — mengambil QR baru…";
     return;
   }
 
