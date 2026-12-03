@@ -1005,10 +1005,11 @@ def ensure_cs_agent_prompt_upgrade():
 CURRENT_MODEL = "gemini-3.1-flash-lite"
 
 DEPRECATED_MODELS = (
-    "gemini-2.5-flash",  # dideprekasi Google 1 Des 2026
-    "gemini-2.5-pro",    # dideprekasi Google 1 Des 2026
-    "gemini-3.0-flash",  # tidak pernah valid di Gemini API
-    "gemini-3.0-pro",    # tidak pernah valid di Gemini API
+    "gemini-2.5-flash",      # dideprekasi Google 1 Des 2026
+    "gemini-2.5-flash-lite", # varian -lite, satu keluarga dgn 2.5-flash
+    "gemini-2.5-pro",        # dideprekasi Google 1 Des 2026
+    "gemini-3.0-flash",      # tidak pernah valid di Gemini API
+    "gemini-3.0-pro",        # tidak pernah valid di Gemini API
 )
 
 
