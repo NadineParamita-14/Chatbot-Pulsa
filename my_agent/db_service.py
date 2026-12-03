@@ -1026,6 +1026,11 @@ def ensure_model_migration():
     try:
         if not session.query(ModelAgent).filter_by(agent_name=CURRENT_MODEL).first():
             session.add(ModelAgent(agent_name=CURRENT_MODEL))
+            # INSERT dikirim SEKARANG — query.update() di bawah TIDAK
+            # menunggu autoflush, jadi tanpa flush ini bulk UPDATE kena
+            # FK violation saat baris model belum ada di models_agent
+            # (rollback lalu membuang pendaftaran model juga).
+            session.flush()
             print(f"[OK] Model '{CURRENT_MODEL}' didaftarkan ke models_agent.")
         moved = (
             session.query(AgentConfig)
