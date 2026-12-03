@@ -996,6 +996,65 @@ def ensure_cs_agent_prompt_upgrade():
         session.close()
 
 
+# Migrasi model AI. gemini-2.5-flash & gemini-2.5-pro dideprekasi Google
+# per 1 Des 2026 (request masih dilayani tapi auto-route ke model Gemini
+# 3.5, bukan lagi model aslinya), sedangkan gemini-3.0-* bukan nama model
+# yang valid di Gemini API. Semua agent yang masih menunjuk model tersebut
+# dipindah ke CURRENT_MODEL, lalu baris model lamanya dibuang dari
+# models_agent (sumber dropdown Admin Panel) setelah tak direferensikan.
+CURRENT_MODEL = "gemini-3.1-flash-lite"
+
+DEPRECATED_MODELS = (
+    "gemini-2.5-flash",  # dideprekasi Google 1 Des 2026
+    "gemini-2.5-pro",    # dideprekasi Google 1 Des 2026
+    "gemini-3.0-flash",  # tidak pernah valid di Gemini API
+    "gemini-3.0-pro",    # tidak pernah valid di Gemini API
+)
+
+
+def ensure_model_migration():
+    """Pindahkan agent dari model deprecated ke CURRENT_MODEL (idempoten).
+
+    Dipanggil saat aplikasi start (app.py). Deploy kode TIDAK mengubah
+    baris agent_configs.model_name yang sudah ada, jadi migrasi versi
+    model harus dilakukan lewat data — di sini. CURRENT_MODEL juga
+    didaftarkan ke models_agent bila belum ada, karena kolom model_name
+    ber-FK ke tabel itu dan dropdown Admin Panel membacanya.
+    """
+    session = SessionLocal()
+    try:
+        if not session.query(ModelAgent).filter_by(agent_name=CURRENT_MODEL).first():
+            session.add(ModelAgent(agent_name=CURRENT_MODEL))
+            print(f"[OK] Model '{CURRENT_MODEL}' didaftarkan ke models_agent.")
+        moved = (
+            session.query(AgentConfig)
+            .filter(AgentConfig.model_name.in_(DEPRECATED_MODELS))
+            .update(
+                {AgentConfig.model_name: CURRENT_MODEL},
+                synchronize_session=False,
+            )
+        )
+        if moved:
+            print(f"[OK] {moved} agent dipindah ke '{CURRENT_MODEL}'.")
+        session.flush()
+        # Baris model lama dibuang setelah tidak ada agent yang memakai
+        # (FK agent_configs.model_name -> models_agent.agent_name mencegah
+        # penghapusan baris yang masih direferensikan).
+        removed = (
+            session.query(ModelAgent)
+            .filter(ModelAgent.agent_name.in_(DEPRECATED_MODELS))
+            .delete(synchronize_session=False)
+        )
+        if removed:
+            print(f"[OK] {removed} model deprecated dibuang dari models_agent.")
+        session.commit()
+    except Exception as e:
+        session.rollback()
+        print(f"✗ Gagal migrasi model AI: {e}")
+    finally:
+        session.close()
+
+
 # Aturan deteksi bahasa toxic (fitur 3-Strike Rule). Marker dipakai untuk
 # cek kehadiran aturan agar tidak pernah terduplikasi di system prompt.
 TOXIC_RULE_MARKER = "ATURAN MUTLAK"

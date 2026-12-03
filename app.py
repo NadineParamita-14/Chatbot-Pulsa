@@ -81,6 +81,7 @@ from db_service import (  # noqa: E402
     create_new_agent_config,
     create_new_order,
     ensure_cs_agent_prompt_upgrade,
+    ensure_model_migration,
     ensure_toxic_rule_in_prompts,
     get_agent_config,
     get_agent_telegram_token,
@@ -124,6 +125,11 @@ try:
     ensure_cs_agent_prompt_upgrade()
 except Exception as _e:  # pragma: no cover
     print(f"[STARTUP] Peringatan: ensure_cs_agent_prompt_upgrade gagal: {_e}")
+
+try:
+    ensure_model_migration()
+except Exception as _e:  # pragma: no cover
+    print(f"[STARTUP] Peringatan: ensure_model_migration gagal: {_e}")
 
 try:
     ensure_toxic_rule_in_prompts()
