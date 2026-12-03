@@ -114,7 +114,7 @@ def create_agent(agent_id: str = "pulsa_agent") -> Agent:
     config = get_agent_config(agent_id)
 
     # Ambil nilai kolom model_name dari relasi database
-    selected_model = getattr(config, "model_name", "gemini-2.5-flash") if config else "gemini-2.5-flash"
+    selected_model = getattr(config, "model_name", "gemini-3.1-flash-lite") if config else "gemini-3.1-flash-lite"
 
     # Temperature dari database (default generik bila config belum ada)
     temperature = float(getattr(config, "temperature", 0.3)) if config else 0.3

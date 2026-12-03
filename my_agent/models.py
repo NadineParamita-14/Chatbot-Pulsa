@@ -103,7 +103,7 @@ class AgentConfig(Base):
     provider = Column(String(50), default="google", nullable=False)
     
     # Terhubung ke kolom agent_name di tabel models_agent
-    model_name = Column(String(100), ForeignKey("models_agent.agent_name"), default="gemini-2.5-flash", nullable=False)
+    model_name = Column(String(100), ForeignKey("models_agent.agent_name"), default="gemini-3.1-flash-lite", nullable=False)
     
     system_prompt = Column(Text, nullable=False)
     temperature = Column(Float, default=0.3, nullable=False)

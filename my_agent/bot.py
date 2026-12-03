@@ -82,7 +82,7 @@ async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
     agent_config = get_agent_config(CURRENT_AGENT_ID)
     base_prompt = agent_config.system_prompt if agent_config else "Kamu asisten penjual pulsa otomatis."
     temperature = agent_config.temperature if agent_config else 0.3
-    selected_model = getattr(agent_config, "model_name", "gemini-2.5-flash") or "gemini-2.5-flash"
+    selected_model = getattr(agent_config, "model_name", "gemini-3.1-flash-lite") or "gemini-3.1-flash-lite"
 
     products_array_json = get_products_json_string()
     rag_knowledge = get_all_rag_knowledge(CURRENT_AGENT_ID)

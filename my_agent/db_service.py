@@ -291,7 +291,7 @@ def seed_pulsa_agent():
                 telegram_token=None,  # token diisi superadmin via Admin Panel
                 is_active=True,
                 provider="google",
-                model_name="gemini-2.5-flash",
+                model_name="gemini-3.1-flash-lite",
                 system_prompt=prompt_pulsa,
                 temperature=0.3,
             )
@@ -951,7 +951,7 @@ def seed_cs_agent():
             telegram_token=None,  # token diisi superadmin via Admin Panel
             is_active=True,
             provider="google",
-            model_name="gemini-2.5-flash",
+            model_name="gemini-3.1-flash-lite",
             system_prompt=CS_AGENT_SYSTEM_PROMPT,
             temperature=0.3,
         ))
@@ -1061,7 +1061,7 @@ def create_new_agent_config(agent_id: str, name: str, telegram_token: str = None
             }
 
         # Pastikan model default terdaftar (FK models_agent.agent_name)
-        default_model = "gemini-2.5-flash"
+        default_model = "gemini-3.1-flash-lite"
         if not (
             session.query(ModelAgent)
             .filter_by(agent_name=default_model)

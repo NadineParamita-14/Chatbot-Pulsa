@@ -103,7 +103,7 @@ async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
     agent_config = get_agent_config(CURRENT_AGENT_ID)
     base_prompt = agent_config.system_prompt if agent_config else FALLBACK_PROMPT
     temperature = agent_config.temperature if agent_config else 0.3
-    selected_model = getattr(agent_config, "model_name", "gemini-2.5-flash") or "gemini-2.5-flash"
+    selected_model = getattr(agent_config, "model_name", "gemini-3.1-flash-lite") or "gemini-3.1-flash-lite"
 
     # 3. Ambil knowledge base FAQ (harga, pembayaran, dsb) — hanya dokumen
     #    milik agent ini + dokumen bersama (filter RAG per-agent).

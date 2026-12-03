@@ -2360,7 +2360,7 @@ def _process_agent_message(agent_id: str, user: User, user_text: str,
     cfg = get_agent_config(agent_id)
     base_prompt = cfg.system_prompt if cfg else "Kamu asisten virtual yang ramah dan membantu."
     temperature = cfg.temperature if cfg else 0.3
-    model_name = (getattr(cfg, "model_name", None) or "gemini-2.5-flash")
+    model_name = (getattr(cfg, "model_name", None) or "gemini-3.1-flash-lite")
 
     # Konteks dinamis pelanggan (multi-agent dinamis): placeholder
     # {customer_name}/{phone_number} pada prompt agent MANA PUN diisi
