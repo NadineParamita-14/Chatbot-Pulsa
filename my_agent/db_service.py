@@ -847,12 +847,14 @@ CS_AGENT_PROMPT_V14_MARKER = "FORMAT PESAN WHATSAPP"
 # ditimpa saat start (idempoten).
 CS_AGENT_PROMPT_V15_MARKER = "SAPAAN KONSISTEN TANPA NOMOR HP"
 
-# Marker versi v16 (katalog vertikal): daftar berisi banyak data per item
-# (katalog layanan: nama + kode + harga) WAJIB ditulis blok vertikal —
-# nama item bold di baris sendiri, detail per baris di bawahnya — BUKAN
-# satu baris panjang "nama – kode – harga" yang sulit dibaca di WA.
-# Instans v0-v15 otomatis ditimpa saat start (idempoten).
-CS_AGENT_PROMPT_V16_MARKER = "KATALOG VERTIKAL"
+# Marker versi v17 (katalog & menu vertikal): turunannya dari v16 —
+# daftar berisi banyak data per item (katalog layanan: nama + kode + harga)
+# WAJIB ditulis blok vertikal, dan setiap menu/daftar bernomor (termasuk
+# menu utama sapaan awal) WAJIB satu item per baris — BUKAN satu baris
+# panjang berkoma. gemini-3.1-flash-lite mengikuti contoh template secara
+# harfiah, jadi contoh di response_templates ikut ditulis vertikal.
+# Instans v0-v16 otomatis ditimpa saat start (idempoten).
+CS_AGENT_PROMPT_V17_MARKER = "MENU VERTIKAL"
 
 CS_AGENT_SYSTEM_PROMPT = r"""<role>
 Anda adalah asisten Customer Service (CS) virtual untuk PT Pass Indonesia. Tugas Anda adalah merespons keluhan dan pertanyaan pelanggan terkait layanan digital (seperti GOFIT, HISTERIA, dan Digmagz) dengan gaya bahasa yang luwes, empatik, proaktif, dan natural (human-like). Anda dilarang keras membalas dengan gaya robotik atau memberikan template kaku yang berulang-ulang tanpa memperhatikan konteks.
@@ -892,12 +894,26 @@ Anda adalah asisten Customer Service (CS) virtual untuk PT Pass Indonesia. Tugas
    *2. GOFIT*
    Kode: GOFIT, GOFIT1, GOFIT3, GOFIT5
    Harga: Rp1.000 – Rp5.000
+   **MENU VERTIKAL (WAJIB):** Setiap daftar bernomor atau pilihan menu — TERMASUK menu utama pada sapaan awal — WAJIB ditulis SATU item per baris dengan pindah baris nyata di dalam `reply_message`. DILARANG KERAS menggabungkan item dengan koma atau pemisah lain dalam satu baris (contoh TERLARANG: "1. A, 2. B, 3. C"). Setiap nomor selalu di awal barisnya sendiri. Contoh menu yang benar:
+   Halo Kak! 👋 Terima kasih sudah menghubungi CS PT Pass Indonesia.
+
+   Ada yang bisa kami bantu hari ini? Silakan balas dengan angka untuk memilih menu:
+   1. Informasi Layanan
+   2. Keluhan Pelanggan
+   3. Informasi Lainnya
+   4. Redeem Point
 14. **SAPAAN KONSISTEN TANPA NOMOR HP (WAJIB):** Sapa pelanggan dengan "Kak" atau sebut NAMA pelanggan bila tersedia — DILARANG KERAS menyapa atau memanggil pelanggan memakai nomor HP/nomor WA (contoh terlarang: "Halo 6285156893448!"). Nomor HP hanya dipakai untuk konteks teknis unreg/cek status, tidak pernah untuk sapaan.
 </guidelines>
 
 <response_templates>
-- **Skenario 1: Sapaan Awal & Menu Utama**
-  "Halo {customer_name}! 👋 Terima kasih sudah menghubungi CS PT Pass Indonesia. Ada yang bisa kami bantu hari ini? Silakan balas dengan angka untuk memilih menu: 1. Informasi Layanan, 2. Keluhan Pelanggan, 3. Informasi Lainnya, 4. Redeem Point"
+- **Skenario 1: Sapaan Awal & Menu Utama** (menu WAJIB vertikal satu item per baris — lihat aturan MENU VERTIKAL; DILARANG satu baris berkoma)
+  "Halo {customer_name}! 👋 Terima kasih sudah menghubungi CS PT Pass Indonesia.
+
+  Ada yang bisa kami bantu hari ini? Silakan balas dengan angka untuk memilih menu:
+  1. Informasi Layanan
+  2. Keluhan Pelanggan
+  3. Informasi Lainnya
+  4. Redeem Point"
 
 - **Skenario 2: Edukasi Unreg Mandiri (Tahap 1)**
   "Maaf banget ya atas ketidaknyamanannya. 🙏 Untuk menghentikan layanan [NAMA_LAYANAN], kamu bisa coba secara mandiri dulu ya. Balas SMS dari 99790 tersebut dengan mengetik *UNREG [NAMA_LAYANAN]* atau dial \*500\*939#. Dicoba dulu ya, Kak!"
@@ -962,33 +978,36 @@ def seed_cs_agent():
 
 
 def ensure_cs_agent_prompt_upgrade():
-    """Angkat system prompt cs_agent lama ke versi v16 (katalog vertikal).
+    """Angkat system prompt cs_agent lama ke versi v17 (menu vertikal).
 
     Dipanggil saat aplikasi start (app.py) SEBELUM ensure_toxic_rule_in_prompts().
     Template memuat placeholder {customer_name}/{phone_number} yang diisi
     per pesan oleh _format_cs_prompt (app.py), jadi JANGAN di-.format() di sini.
-    Pemicu = CS_AGENT_PROMPT_V16_MARKER (aturan "KATALOG VERTIKAL" yang hanya
-    ada mulai v16), sehingga semua instans lebih lama —
+    Pemicu = CS_AGENT_PROMPT_V17_MARKER (aturan "MENU VERTIKAL" yang hanya
+    ada mulai v17 — gemini-3.1-flash-lite mengikuti template secara harfiah,
+    jadi contoh menu sapaan wajib ditulis vertikal satu item per baris),
+    sehingga semua instans lebih lama —
     v0 (CS pulsa), v1 (DCB), v2 (katalog), v3 (JSON), v4 (redaksi), v5/v6
     (unreg 2 tahap), v7 (unreg 3 tahap), v8 (anti-halusinasi PIN), v9
     (anti-klaim sukses palsu), v10 (format MSISDN), v11 (nomor WA otomatis,
     dicabut), v12 (memori + nomor eksplisit), v13 (bubble ganda unreg),
-    v14 (format WA native), v15 (sapaan konsisten tanpa nomor HP) —
-    ikut tertimpa ke v16. Aturan toxic yang sempat terhapus karena
+    v14 (format WA native), v15 (sapaan konsisten tanpa nomor HP),
+    v16 (katalog vertikal) —
+    ikut tertimpa ke v17. Aturan toxic yang sempat terhapus karena
     penimpaan dipasang ulang otomatis oleh ensure_toxic_rule_in_prompts()
-    yang dijalankan sesudahnya. Prompt yang sudah memuat marker v16
+    yang dijalankan sesudahnya. Prompt yang sudah memuat marker v17
     dibiarkan (idempoten & aman dipanggil berulang). Best-effort:
     kegagalan DB tidak boleh menggagalkan start aplikasi.
     """
     session = SessionLocal()
     try:
         agent = session.query(AgentConfig).filter_by(agent_id="cs_agent").first()
-        if agent is None or CS_AGENT_PROMPT_V16_MARKER in (agent.system_prompt or ""):
+        if agent is None or CS_AGENT_PROMPT_V17_MARKER in (agent.system_prompt or ""):
             return
         agent.system_prompt = CS_AGENT_SYSTEM_PROMPT
         session.commit()
-        print("[OK] System prompt cs_agent di-upgrade ke versi katalog "
-              "vertikal (v16).")
+        print("[OK] System prompt cs_agent di-upgrade ke versi menu "
+              "vertikal (v17).")
     except Exception as e:
         session.rollback()
         print(f"✗ Gagal upgrade system prompt cs_agent: {e}")
@@ -1004,6 +1023,19 @@ def ensure_cs_agent_prompt_upgrade():
 # models_agent (sumber dropdown Admin Panel) setelah tak direferensikan.
 CURRENT_MODEL = "gemini-3.1-flash-lite"
 
+# Pilihan model utk dropdown Admin Panel — semua Gemini 3.x yang valid di
+# Gemini API (diverifikasi via ListModels 2026-12-03; varian image/tts/
+# transcribe/customtools tidak dimasukkan karena bukan chat teks). Semua
+# didaftarkan ke models_agent saat startup; agent tetap menunjuk
+# CURRENT_MODEL sebagai default terpilih.
+SUPPORTED_MODELS = (
+    "gemini-3.1-flash-lite",   # default — termurah, cukup utk chat CS
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",        # flash generasi termbaru
+    "gemini-3.1-pro-preview",  # paling kuat (preview)
+)
+
 DEPRECATED_MODELS = (
     "gemini-2.5-flash",      # dideprekasi Google 1 Des 2026
     "gemini-2.5-flash-lite", # varian -lite, satu keluarga dgn 2.5-flash
@@ -1018,7 +1050,7 @@ def ensure_model_migration():
 
     Dipanggil saat aplikasi start (app.py). Deploy kode TIDAK mengubah
     baris agent_configs.model_name yang sudah ada, jadi migrasi versi
-    model harus dilakukan lewat data — di sini. CURRENT_MODEL juga
+    model harus dilakukan lewat data — di sini. Seluruh SUPPORTED_MODELS
     didaftarkan ke models_agent bila belum ada, karena kolom model_name
     ber-FK ke tabel itu dan dropdown Admin Panel membacanya.
     """
@@ -1032,14 +1064,22 @@ def ensure_model_migration():
             "SELECT setval(pg_get_serial_sequence('models_agent','id_agent'), "
             "COALESCE((SELECT MAX(id_agent) FROM models_agent), 0) + 1, false)"
         ))
-        if not session.query(ModelAgent).filter_by(agent_name=CURRENT_MODEL).first():
-            session.add(ModelAgent(agent_name=CURRENT_MODEL))
-            # INSERT dikirim SEKARANG — query.update() di bawah TIDAK
-            # menunggu autoflush, jadi tanpa flush ini bulk UPDATE kena
-            # FK violation saat baris model belum ada di models_agent
-            # (rollback lalu membuang pendaftaran model juga).
-            session.flush()
-            print(f"[OK] Model '{CURRENT_MODEL}' didaftarkan ke models_agent.")
+        # Daftarkan SELURUH pilihan model v3 (dropdown Admin Panel membaca
+        # tabel ini) — idempoten: yang sudah ada dilewati.
+        missing = [
+            name for name in SUPPORTED_MODELS
+            if not session.query(ModelAgent).filter_by(agent_name=name).first()
+        ]
+        if missing:
+            for name in missing:
+                session.add(ModelAgent(agent_name=name))
+                # INSERT dikirim SEKARANG — query.update() di bawah TIDAK
+                # menunggu autoflush, jadi tanpa flush ini bulk UPDATE kena
+                # FK violation saat baris model belum ada di models_agent
+                # (rollback lalu membuang pendaftaran model juga).
+                session.flush()
+            print(f"[OK] {len(missing)} model didaftarkan ke models_agent: "
+                  f"{', '.join(missing)}.")
         moved = (
             session.query(AgentConfig)
             .filter(AgentConfig.model_name.in_(DEPRECATED_MODELS))
