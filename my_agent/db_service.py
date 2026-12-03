@@ -2,7 +2,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from sqlalchemy import distinct, func, or_
+from sqlalchemy import distinct, func, or_, text
 from sqlalchemy.exc import IntegrityError
 from models import (
     SessionLocal,
@@ -1024,6 +1024,14 @@ def ensure_model_migration():
     """
     session = SessionLocal()
     try:
+        # Sinkronkan sequence id_agent dengan data — baris models_agent di
+        # DB produksi pernah disisipkan dengan id eksplisit sehingga sequence
+        # tertinggal; INSERT berikutnya meminta nextval yang menabrak id yang
+        # sudah ada (UniqueViolation models_agent_pkey). setval ke max+1.
+        session.execute(text(
+            "SELECT setval(pg_get_serial_sequence('models_agent','id_agent'), "
+            "COALESCE((SELECT MAX(id_agent) FROM models_agent), 0) + 1, false)"
+        ))
         if not session.query(ModelAgent).filter_by(agent_name=CURRENT_MODEL).first():
             session.add(ModelAgent(agent_name=CURRENT_MODEL))
             # INSERT dikirim SEKARANG — query.update() di bawah TIDAK
